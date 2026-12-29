@@ -103,12 +103,9 @@
         '（' + U.esc(Sample.meta().everyOtherNight.join('、')) + '）已经在上面算进去了。</div>');
     } else {
       var nxt = nextNight(team, nightDate);
-      var skipped = (plan.skippedEveryOther || []).length
-        ? '（本周几原始清单里也列了 ' + U.esc(plan.skippedEveryOther.join('、')) + '，按备注挪到第 2 个夜班）'
-        : '';
       out.push('<div class="note info samp-note"><b>本班是第 1 个夜班</b>。两天一次的项目' +
-        '（' + U.esc(Sample.meta().everyOtherNight.join('、')) + '）在下一个夜班 ' +
-        U.esc(S.mdLabel(nxt) + ' ' + S.weekday(nxt)) + ' 取' + skipped + '。</div>');
+        '（' + U.esc(Sample.meta().everyOtherNight.join('、')) + '）到第 2 个夜班 ' +
+        U.esc(S.mdLabel(nxt) + ' ' + S.weekday(nxt)) + ' 也要取；如果本周几的清单里本来就有，照取。</div>');
     }
     out.push('</div>');
     return out.join('');

@@ -5,7 +5,8 @@
  *   1) 按周几的夜班取样清单（周一～周天）
  *   2) AP30004 每天取一组，组号 = 周一 1、周二 2、…、周天 7
  *   3) AP0X015(x=1～8)、AP09005、AP27003：两天一次 —— 10 天轮转里的
- *      **第二个夜班**（轮转第 7 天）取
+ *      **第二个夜班**（轮转第 7 天）取；注意：如果第一个夜班刚好排在周几清单
+ *      列有它们的日子（周三/周五/周一），周计划里的也照取，不能说第 1 个夜班就不用取。
  *   4) 标注「每月第一周」的项，只在当月 1～7 号取
  *
  * 取样计划属于「夜班」：日期就是夜班当天（02:55-10:25 整段都在当天）。
@@ -140,7 +141,6 @@
     var firstWeek = dayOfMonth(dateStr) <= 7;
     var isSecondNight = Number(cycleDay) === 7;
     var map = {};
-    var skippedEveryOther = [];
 
     function add(spec, tag) {
       var it = norm(spec);
@@ -173,13 +173,8 @@
       var it = norm(spec);
       // 标注「每月第一周」的，只有当月 1～7 号才取
       if (it.firstWeek && !firstWeek) return;
-      // 备注里点名的「两天一次」项，按备注走：只在第二个夜班取。
-      // 它们虽然也出现在周几的原始清单里（周三/周五/周一），但频率以备注为准；
-      // 第一个夜班先不列，免得同一个样被多取一次。
-      if (EVERY_OTHER_CODES[it.code] && !isSecondNight) {
-        skippedEveryOther.push(sourceText(spec));
-        return;
-      }
+      // 周计划里的项照取：即使它是「两天一次」的项，只要刚好是这个周几
+      // （比如第一个夜班正好排在周三），也要取。
       add(spec, '周计划');
     });
 
@@ -187,7 +182,7 @@
     add({ code: DAILY.code }, '每天');
     map[DAILY.code].groupNo = weekdayNo(dateStr);
 
-    // 第二个夜班：加上「两天一次」的三项
+    // 第二个夜班：再加上「两天一次」的三项（无论周几；若周计划里本来就有，会合并成一行）
     if (isSecondNight) {
       EVERY_OTHER_NIGHT.forEach(function (spec) { add(spec, '两天一次'); });
     }
@@ -222,9 +217,7 @@
       cycleDay: Number(cycleDay),
       isSecondNight: isSecondNight,
       groups: groups,
-      total: total,
-      // 本班是第 1 个夜班时，周计划里那些「两天一次」项被跳过了（提示用）
-      skippedEveryOther: skippedEveryOther
+      total: total
     };
   }
 
