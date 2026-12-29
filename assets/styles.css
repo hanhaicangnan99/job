@@ -506,12 +506,6 @@ table.mx td.shiftcell.issel { outline: 2px solid var(--navy); outline-offset: -2
   font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 999px;
   background: var(--line); color: var(--ink-2); white-space: nowrap;
 }
-.samp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.samp-chip {
-  font-size: 11px; font-variant-numeric: tabular-nums;
-  padding: 2px 6px; border-radius: 6px; background: #eef3fb; color: var(--navy);
-}
-
 .samp-ref { padding: 10px 12px; margin-top: 10px; }
 .samp-ref > summary.card-h { margin-bottom: 0; cursor: pointer; }
 .samp-ref[open] > summary.card-h { margin-bottom: 8px; }

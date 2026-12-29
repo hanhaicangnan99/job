@@ -68,26 +68,20 @@
     return '<div class="samp-teams-wrap">' + out.join('') + '</div>';
   }
 
-  /** 一个取样点（单个或带 x=1～8 的一组） */
+  /** 一个取样点：单个直接写编号；x=1～8 的成组项直接写成 AP0X005(x=1～8)，不展开列 8 个 */
   function sampleItem(g) {
-    var title = g.labels.length === 1 ? g.labels[0] : g.code;
+    var isRange = g.from != null && g.to != null && g.count > 1;
+    var title = isRange ? (g.code + '(x=' + g.from + '～' + g.to + ')') : g.labels[0];
     var meta = '';
-    if (g.labels.length > 1) meta = 'x=' + g.from + '～' + g.to + ' · ' + g.count + ' 个';
     if (g.groupNo != null) meta = '第 ' + g.groupNo + ' 组';
     var tags = (g.tags || []).map(function (t) {
       return '<span class="samp-tag">' + U.esc(t) + '</span>';
     }).join('');
-    var out = '<div class="samp-item">' +
+    return '<div class="samp-item">' +
       '<div class="samp-ihead"><b class="samp-code">' + U.esc(title) + '</b>' +
       (meta ? '<span class="samp-meta">' + U.esc(meta) + '</span>' : '') +
-      '<span class="samp-tags">' + tags + '</span></div>';
-    if (g.labels.length > 1) {
-      out += '<div class="samp-chips">' + g.labels.map(function (x) {
-        return '<span class="samp-chip">' + U.esc(x) + '</span>';
-      }).join('') + '</div>';
-    }
-    out += '</div>';
-    return out;
+      '<span class="samp-tags">' + tags + '</span></div>' +
+      '</div>';
   }
 
   function samplesCard(nightDate, team, plan) {
