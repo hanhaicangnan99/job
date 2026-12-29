@@ -1,9 +1,9 @@
 /*!
- * app.js — 外壳：路由（#/shift?d=&team=v）、日期条、班组选择器、月份切换、SW、安装引导
+ * app.js — 外壳：路由（#/shift、#/sample）、日期条、班组选择器、月份切换、SW、安装引导
  *
  * 链接格式（可以直接发给自己或同事）：
- *   #/shift?d=2026-10-01&team=B      看 2026-10-01 二值班
- *   #/overview?team=C&y=2026&m=10    看 2026 年 10 月总貌，高亮三值班
+ *   #/shift?d=2026-10-01       看 2026-10-01 的倒班日历
+ *   #/sample?d=2026-10-01      看 2026-10-01 的夜班取样
  */
 (function (root) {
   'use strict';
@@ -21,7 +21,7 @@
   root.Shift.App = App;
   root.__APP__ = App;
 
-  var VIEWS = ['shift'];              // 只有一页（总貌画在同一页下面）
+  var VIEWS = ['shift', 'sample'];    // 两个页面：倒班日历 / 夜班取样
 
   /**
    * 下一次渲染要不要把时间轴对准"当前那天"。
@@ -83,18 +83,20 @@
    */
   var HASH_V = 0;
 
-  /** 地址栏里只带日期（没有"正在看哪个班组"这回事了） */
+  /** 地址栏里带日期 + 当前页面（没有"正在看哪个班组"这回事了） */
   function writeHash(replace) {
-    var hash = '#/shift?d=' + App.date;
+    var base = App.view === 'sample' ? '#/sample' : '#/shift';
+    var hash = base + '?d=' + App.date;
     HASH_V++;
-    var st = { __v: HASH_V, d: App.date };
+    var st = { __v: HASH_V, d: App.date, view: App.view };
     try {
       if (replace) history.replaceState(st, '', hash);
       else history.pushState(st, '', hash);
     } catch (e) { location.hash = hash; }
   }
   App.shareLink = function () {
-    return location.origin + location.pathname + '#/shift?d=' + App.date;
+    var base = App.view === 'sample' ? '#/sample' : '#/shift';
+    return location.origin + location.pathname + base + '?d=' + App.date;
   };
 
   /* ---------------- 启动 ---------------- */
@@ -106,11 +108,13 @@
     readStorage();
 
     var r = parseHash();
+    if (r.view) App.view = r.view;
     if (r.d) App.date = r.d;
     if (r.y && r.m) App.month = { y: r.y, m: r.m };
     if (!App.month) App.month = { y: +App.date.slice(0, 4), m: +App.date.slice(5, 7) };
 
     bindGlobals();
+    bindAppbar();
     bindLongPress();
     render();
 
@@ -128,9 +132,11 @@
         return;
       }
       var x = parseHash();
+      if (x.view) App.view = x.view;
       if (x.d) App.date = x.d;
       if (x.y && x.m) App.month = { y: x.y, m: x.m };
       if (v != null) HASH_V = v;
+      ALIGN_DAY = true;
       render();
     });
 
@@ -151,30 +157,22 @@
     var isToday = App.date === today;
     return {
       app: App, Shift: S, date: App.date, today: today, isToday: isToday,
-      month: App.month, myTeam: App.myTeam,
-      go: App.go, setDate: App.setDate, setMonth: App.setMonth,
+      view: App.view, month: App.month, myTeam: App.myTeam,
+      go: App.go, setDate: App.setDate, setMonth: App.setMonth, setMyTeam: App.setMyTeam,
       refresh: render
     };
   }
 
   function render() {
     var y = window.scrollY;
-    var view = root.Shift.Views.shift;
+    var isSample = App.view === 'sample';
+    var view = isSample ? root.Shift.Views.sample : root.Shift.Views.shift;
     var c = ctx();
 
-    // 时间轴的滚动位置要在重建 DOM 前后接上：
-    //   · 换日期 / 换班组 → 重新对准"当前那天"（alignDay = true）
-    //   · 只是重新渲染（翻月份、认班组…）→ 保持用户当前滚到哪
-    var prevList = document.getElementById('rowsList');
+    // 时间轴只存在于「倒班日历」这一页；取样页不碰它，滚动位置自然也不会被打扰。
+    var prevList = isSample ? null : document.getElementById('rowsList');
     var keepTop = prevList ? prevList.scrollTop : -1;
-
-    // ⚠ 重建 DOM 时把旧 scrollTop 恢复回去，本身也会触发一次 scroll 事件。
-    //   那次事件里 dayAtTop 会读到"时间轴顶部那天"，把 App.date / App.month 改掉 ——
-    //   于是滚过时间轴之后点「上月」，刚设好的月份立刻被拽回时间轴那个月（按钮像失效了）。
-    //   所以挂个闸门（IN_RENDER），把重建引起的那次滚动忽略掉。
-    var prevList = document.getElementById('rowsList');
-    var keepTop = prevList ? prevList.scrollTop : -1;
-    IN_RENDER = true;
+    if (!isSample) IN_RENDER = true;
 
     // 先拼成片段再挂进去：这样即使某次渲染返回空串，也不会把旧内容清成一片空白
     var holder = U.node('<div>' + view.render(c) + '</div>');
@@ -182,19 +180,30 @@
     if (holder) elView.appendChild(holder);
     if (view.mount) view.mount(elView, c);
 
-    syncTimeline(keepTop);
-    // 布局落定之后再撤闸门（scroll 事件是在当前任务之后派发的）。
-    // 两条路都走：rAF 通常在下一帧，setTimeout 兜底（也照顾没有 rAF 的环境）。
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(function () { IN_RENDER = false; });
+    if (!isSample) {
+      syncTimeline(keepTop);
+      // 布局落定之后再撤闸门（scroll 事件是在当前任务之后派发的）。
+      // 两条路都走：rAF 通常在下一帧，setTimeout 兜底（也照顾没有 rAF 的环境）。
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { IN_RENDER = false; });
+      }
+      setTimeout(function () { IN_RENDER = false; }, 120);
     }
-    setTimeout(function () { IN_RENDER = false; }, 120);
 
-    // 顶栏只有标题，没有副标题
-    var title = document.getElementById('title');
-    if (title) title.textContent = '倒班日历';
+    renderHeader(isSample);
 
     if (y) window.scrollTo(0, Math.min(y, document.body.scrollHeight));
+  }
+
+  /** 顶栏：标题 + 右侧当前页面的入口按钮（日历页「取样」/ 取样页「返回日历」） */
+  function renderHeader(isSample) {
+    var title = document.getElementById('title');
+    if (title) title.textContent = isSample ? '夜班取样' : '倒班日历';
+    var btn = document.getElementById('appbarBtn');
+    if (btn) {
+      btn.textContent = isSample ? '返回日历' : '取样';
+      btn.setAttribute('data-appbar', isSample ? 'shift' : 'sample');
+    }
   }
 
   /**
@@ -286,8 +295,8 @@
   }
 
   /**
-   * 无限滚：时间轴画的是 5 个完整 10 天周期（排版完全一样）。
-   * 滚到贴近上/下边界时，把 scrollTop 平移一个周期的高度 —— 画面一模一样，看不出接缝。
+   * 无限滚：时间轴画的是 21 个完整 10 天周期（210 天，排版完全一样）。
+   * 滚到贴近上/下边界时，一次回卷到整条时间轴的正中间（平移整数个周期，画面一样）。
    */
   function infiniteShift(list) {
     if (list.__shifting) return;
@@ -382,34 +391,6 @@
     }, { passive: true });
   }
 
-  /**
-   * 无限滚：时间轴画的是 5 个完整 10 天周期（排版完全一样）。
-   * 滚到靠近上/下边界时，把 scrollTop 平移一个周期的高度 —— 画面一模一样，看不出接缝。
-   *
-   * ⚠ 改 scrollTop 会再触发一次 scroll 事件，所以：
-   *   · 加 __shifting 闸门，防重入（同一次里只平移一次）；
-   *   · 平移后判一下"还需要再移吗"，避免来回抖动成死循环（那会把页面卡死）。
-   */
-  function infiniteShift(list) {
-    if (list.__shifting) return;
-    var seps = list.querySelectorAll('.daysep');
-    if (seps.length < 20) return;
-    var cycle = seps[10].offsetTop - seps[0].offsetTop;
-    if (cycle <= 0) return;
-    // 缓冲区只要比一屏高一点就够（够"回一屏还能继续滚"），
-    // 不要用一整个周期 —— 那样会把"定位到某一天"这种正常滚动也判成撞边界。
-    var margin = Math.max(200, list.clientHeight);
-    list.__shifting = true;
-    try {
-      var max = list.scrollHeight - list.clientHeight;
-      // 只有确实贴边了才平移（用 if 而不是 while，避免来回抖动）
-      if (list.scrollTop < margin) list.scrollTop += cycle;
-      else if (list.scrollTop > max - margin) list.scrollTop -= cycle;
-    } finally {
-      list.__shifting = false;
-    }
-  }
-
   function renderBanner() {
     // 顶栏删了，这条 banner 现在只负责"装到桌面"的提示（有才显示）
     var mem = false;
@@ -466,6 +447,16 @@
     }, true);
   }
 
+  /** 顶栏右侧那个按钮：日历页 → 取样页；取样页 → 返回日历 */
+  function bindAppbar() {
+    if (!elAppbar) return;
+    elAppbar.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-appbar]');
+      if (!b) return;
+      App.go(b.dataset.appbar === 'sample' ? 'sample' : 'shift');
+    });
+  }
+
   function bindGlobals() {
     // 视图里所有 data-* 动作统一在这里分发（日期条和班组条都挪进视图了，所以都在这一条里）
     elView.addEventListener('click', function (e) {
@@ -482,10 +473,16 @@
       if (act === 'prev-month') { App.setMonth(App.month.y, App.month.m - 1); return; }
       if (act === 'next-month') { App.setMonth(App.month.y, App.month.m + 1); return; }
       if (act === 'install-hide' || act === 'install') { hideBanner(); return; }
+      // 夜班取样页
+      if (act === 'sample-team') { App.setMyTeam(+t.dataset.team); return; }
+      if (act === 'sample-night') { App.setDate(t.dataset.night); return; }
+      if (act === 'open-sample') { App.go('sample'); return; }
+      if (act === 'back-shift') { App.go('shift'); return; }
     });
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') U.closeTop();
+      if (App.view !== 'shift') return;             // 取样页用页面上的夜班按钮切日期
       var tag = (e.target && e.target.tagName) || '';
       if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
       if (e.key === 'ArrowLeft') App.shiftDate(-1);
@@ -495,6 +492,7 @@
     // 左右滑动切日期（避开弹层、横向表格、班组条）
     var sx = 0, sy = 0, sw = false;
     document.addEventListener('touchstart', function (e) {
+      if (App.view !== 'shift') { sw = false; return; }
       if (U.$('.mask')) { sw = false; return; }
       if (e.target.closest('.tbl-wrap, .mxwrap, input, textarea, select, .sheet, .teampick, .teamrow')) { sw = false; return; }
       var t = e.touches[0];
@@ -511,7 +509,9 @@
   }
 
   App.go = function (id, replace) {
-    App.view = 'shift';
+    if (VIEWS.indexOf(id) < 0) id = 'shift';
+    if (App.view !== id) ALIGN_DAY = true;      // 回到日历时重新对准当前那天
+    App.view = id;
     writeHash(replace !== false);
     render();
   };

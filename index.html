@@ -25,8 +25,9 @@
 <div id="banner" class="banner" hidden></div>
 
 <header class="appbar" id="appbar">
-  <div class="wrap">
+  <div class="wrap appbar-row">
     <h1 id="title">倒班日历</h1>
+    <button type="button" class="appbar-btn" id="appbarBtn" data-appbar="sample">取样</button>
   </div>
 </header>
 
@@ -38,8 +39,10 @@
 
 <!-- 顺序即依赖顺序：经典 script + 全局命名空间，单文件离线版也能在 file:// 下跑 -->
 <script src="./assets/shift.data.js"></script>
+<script src="./assets/sample.data.js"></script>
 <script src="./assets/ui.js"></script>
 <script src="./assets/view.shift.js"></script>
+<script src="./assets/view.sample.js"></script>
 <script src="./assets/app.js"></script>
 </body>
 </html>

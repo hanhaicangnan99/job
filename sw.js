@@ -7,7 +7,7 @@
  * 预缓存清单由构建校验：清单里的文件必须真实存在，实际文件也必须都在清单里，
  * 否则离线时会白屏。
  */
-var VERSION = 'v5b118ee563';
+var VERSION = 'v2b17efe252';
 var CACHE = 'shiftcal-' + VERSION;
 
 /* 相对路径：部署到 /repo/ 或 /repo/app/ 都能正确解析 */
@@ -17,8 +17,10 @@ var ASSETS = [
   './manifest.webmanifest',
   './assets/styles.css',
   './assets/shift.data.js',
+  './assets/sample.data.js',
   './assets/ui.js',
   './assets/view.shift.js',
+  './assets/view.sample.js',
   './assets/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
