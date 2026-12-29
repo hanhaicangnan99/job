@@ -84,25 +84,12 @@
       '</div>';
   }
 
-  function samplesCard(nightDate, team, plan) {
-    var out = [];
-    out.push('<div class="card samp-card">');
-    out.push('<div class="card-h"><h2>这个夜班要取</h2>' +
-      '<span class="hint">' + plan.total + ' 个样</span></div>');
-    out.push('<div class="samp-list">' + plan.groups.map(sampleItem).join('') + '</div>');
-
-    // 规则说明：第几个夜班决定「两天一次」的项
-    if (plan.isSecondNight) {
-      out.push('<div class="note ok samp-note"><b>本班是第 2 个夜班</b>：两天一次的项目' +
-        '（' + U.esc(Sample.meta().everyOtherNight.join('、')) + '）已经在上面算进去了。</div>');
-    } else {
-      var nxt = nextNight(team, nightDate);
-      out.push('<div class="note info samp-note"><b>本班是第 1 个夜班</b>。两天一次的项目' +
-        '（' + U.esc(Sample.meta().everyOtherNight.join('、')) + '）到第 2 个夜班 ' +
-        U.esc(S.mdLabel(nxt) + ' ' + S.weekday(nxt)) + ' 也要取；如果本周几的清单里本来就有，照取。</div>');
-    }
-    out.push('</div>');
-    return out.join('');
+  function samplesCard(plan) {
+    return '<div class="card samp-card">' +
+      '<div class="card-h"><h2>这个夜班要取</h2>' +
+      '<span class="hint">' + plan.total + ' 个样</span></div>' +
+      '<div class="samp-list">' + plan.groups.map(sampleItem).join('') + '</div>' +
+      '</div>';
   }
 
   function referenceCard() {
@@ -166,7 +153,7 @@
         : '') +
       '</div>');
 
-    out.push(samplesCard(nightDate, team, plan));
+    out.push(samplesCard(plan));
     out.push(referenceCard());
     out.push('</div>');
     return out.join('');
